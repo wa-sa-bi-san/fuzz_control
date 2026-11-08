@@ -92,7 +92,7 @@ public class ApogeeControlActivity extends Activity {
         LinearLayout root=column();root.setBackground(surface(0xff101b29,0xff080d16,0xff39776e,20));root.setClipToOutline(true);
         root.setPadding(dp(12),dp(6),dp(12),dp(6));
         if(!popup)root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(12)+i.getSystemWindowInsetLeft(),dp(6)+i.getSystemWindowInsetTop(),dp(12)+i.getSystemWindowInsetRight(),dp(6)+i.getSystemWindowInsetBottom());return i;});
-        LinearLayout header=row();TextView title=text("FUZZ / APOGEE",20);title.setTextColor(0xff82ffe0);title.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));title.setLetterSpacing(0.07f);title.setShadowLayer(dp(10),0,0,0x9961e2b7);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout header=row();TextView title=text(wide?"FUZZ / APOGEE":"FUZZ",wide?20:16);title.setTextColor(0xff82ffe0);title.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));title.setLetterSpacing(0.07f);title.setShadowLayer(dp(10),0,0,0x9961e2b7);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         smallButton(header,"Connect",this::connect,false);smallButton(header,"Read",()->transact("Refresh settings",x->{}),false);
         smallButton(header,"Close",this::finish,false);root.addView(header);
         status=text("Duet 3 • Connect to read hardware settings",11);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(status);
@@ -101,7 +101,7 @@ public class ApogeeControlActivity extends Activity {
         for(int i=0;i<labels.length;i++){final int index=i;Button button=smallButton(tabs,labels[i],()->{tab=index;pageScroll.scrollTo(0,0);render();},false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(86),dp(40));lp.setMargins(0,dp(2),dp(6),dp(2));button.setLayoutParams(lp);tabButtons.add(button);}
         if(wide){ScrollView navigation=new ScrollView(this);navigation.setVerticalScrollBarEnabled(false);navigation.addView(tabs);workspace.addView(navigation,new LinearLayout.LayoutParams(dp(94),-1));}
         else{HorizontalScrollView navigation=new HorizontalScrollView(this);navigation.addView(tabs);workspace.addView(navigation);}
-        pageScroll=new ScrollView(this);pageScroll.setFillViewport(true);content=column();pageScroll.addView(content);workspace.addView(pageScroll,wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        pageScroll=new ScrollView(this);pageScroll.setFillViewport(true);content=column();pageScroll.addView(content);pageScroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int width=Math.round((r-l)/getResources().getDisplayMetrics().density);if(wide&&width>0&&Math.abs(pageWidthDp-width)>1){pageWidthDp=width;render();}});workspace.addView(pageScroll,wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         if(popup){getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);getWindow().setDimAmount(0.65f);setFinishOnTouchOutside(false);}
         render();refreshInventory();
         if(state!=null){tab=state.getInt("apogee.tab",0);fxChannel=state.getInt("apogee.fx",0);render();}
@@ -109,7 +109,12 @@ public class ApogeeControlActivity extends Activity {
         if(requested!=null)handler.post(()->{UsbManager manager=(UsbManager)getSystemService(USB_SERVICE);UsbDevice device=manager.getDeviceList().get(requested);if(device!=null&&Duet3Usb.matches(device))requestDevice(device);else status.setText("Selected Duet disconnected. Reconnect it, then tap Connect.");});
     }
     @Override protected void onSaveInstanceState(Bundle state){state.putInt("apogee.tab",tab);state.putInt("apogee.fx",fxChannel);if(selected!=null)state.putString("apogee.device",selected.getDeviceName());super.onSaveInstanceState(state);}
-    @Override protected void onResume(){super.onResume();if(popup)getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.96),(int)(getResources().getDisplayMetrics().heightPixels*0.94));}
+    @Override protected void onResume(){super.onResume();if(popup){
+        int width,height;
+        if(Build.VERSION.SDK_INT>=30){WindowMetrics metrics=getWindowManager().getMaximumWindowMetrics();android.graphics.Insets insets=metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());width=metrics.getBounds().width()-insets.left-insets.right;height=metrics.getBounds().height()-insets.top-insets.bottom;}
+        else{android.graphics.Point size=new android.graphics.Point();getWindowManager().getDefaultDisplay().getSize(size);width=size.x;height=size.y;}
+        getWindow().setGravity(Gravity.CENTER);getWindow().setLayout((int)(width*0.96),(int)(height*0.94));
+    }}
     private Button smallButton(LinearLayout parent,String label,Runnable action,boolean hardware){Button b=button(parent,label,action,hardware);b.setTextSize(12);b.setMinHeight(dp(36));b.setMinimumHeight(dp(36));b.setPadding(dp(9),0,dp(9),0);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getOrientation()==LinearLayout.VERTICAL?-1:-2,dp(40));lp.setMargins(dp(2),dp(2),dp(2),dp(2));b.setLayoutParams(lp);return b;}
     private TextView compactText(String value,int size){TextView v=text(value,size);v.setPadding(dp(3),dp(2),dp(3),dp(2));return v;}
     /** Independent scrolling columns keep long control banks reachable in a short landscape window. */
@@ -145,7 +150,7 @@ public class ApogeeControlActivity extends Activity {
         HorizontalScrollView horizontal=new HorizontalScrollView(this);LinearLayout strips=row();strips.setGravity(Gravity.TOP);horizontal.addView(strips);content.addView(horizontal);
         for(int i=0;i<5;i++){
             final int ch=i;LinearLayout card=column();panel(card,i==4?Color.rgb(28,47,51):Color.rgb(26,34,48));card.setPadding(dp(5),dp(5),dp(5),dp(5));
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(wide?Math.max(108,(pageWidthDp-44)/5):155),-2);cp.setMargins(0,dp(3),dp(5),dp(3));strips.addView(card,cp);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(wide?Math.max(108,(pageWidthDp-30)/5):155),-2);cp.setMargins(0,dp(3),dp(5),dp(3));strips.addView(card,cp);
             card.addView(compactText(Duet3MixerProtocol.CHANNELS[i],13));new MeterDisplay(card,Duet3MeterPacket.MIXER_WORDS[i]);
             TextView level=compactText(ready?db(mix[i][0]):"Not read",20);level.setGravity(Gravity.CENTER);card.addView(level);
             if(i<4){
@@ -222,10 +227,12 @@ public class ApogeeControlActivity extends Activity {
         content.addView(text("DUET SETTINGS",18));
         content.addView(text("Sample rate is negotiated by Android and your audio app. Choose it in FuzzNug or your recording app.",14));
         if(!ready||systemSettings==null){content.addView(text(systemError.isEmpty()?"Tap Read to refresh system settings.":systemError,14));return;}
-        for(int i=0;i<2;i++){final int index=i==0?1:0;slider(content,i==0?"Controller ring brightness (%)":"Device meter brightness (%)",systemSettings[i],0,100,10,true,v->transact("LED brightness",s->s.system.write(Duet3SystemProtocol.BRIGHTNESS,index,Math.round(v))));}
-        for(int i=3;i<5;i++){final int request=i==3?Duet3SystemProtocol.PEAK_HOLD:Duet3SystemProtocol.OVER_HOLD;String title=i==3?"Peak hold":"Overload hold";String[] labels={"Off","2 seconds","Infinite"};button(content,title+": "+labels[systemSettings[i]],()->new AlertDialog.Builder(this).setTitle(title).setItems(labels,(d,n)->transact(title,s->s.system.write(request,0,n))).show(),true);}
-        button(content,"Clear peak / overload indicators",()->transact("Clear meters",s->s.system.clearMeters()),true);
-        button(content,"USB volume target: Output "+(systemSettings[2]+1),()->new AlertDialog.Builder(this).setTitle("USB host volume target").setItems(new String[]{"Output 1","Output 2"},(d,n)->transact("USB volume target",s->s.system.write(Duet3SystemProtocol.OS_VOLUME,0,n))).show(),true);
+        LinearLayout lighting=card("Lighting"),behavior=card("Meter & host settings");
+        for(int i=0;i<2;i++){final int index=i==0?1:0;slider(lighting,i==0?"Controller ring brightness (%)":"Device meter brightness (%)",systemSettings[i],0,100,10,true,v->transact("LED brightness",s->s.system.write(Duet3SystemProtocol.BRIGHTNESS,index,Math.round(v))));}
+        for(int i=3;i<5;i++){final int request=i==3?Duet3SystemProtocol.PEAK_HOLD:Duet3SystemProtocol.OVER_HOLD;String title=i==3?"Peak hold":"Overload hold";String[] labels={"Off","2 seconds","Infinite"};button(behavior,title+": "+labels[systemSettings[i]],()->new AlertDialog.Builder(this).setTitle(title).setItems(labels,(d,n)->transact(title,s->s.system.write(request,0,n))).show(),true);}
+        button(behavior,"Clear peak / overload indicators",()->transact("Clear meters",s->s.system.clearMeters()),true);
+        button(behavior,"USB volume target: Output "+(systemSettings[2]+1),()->new AlertDialog.Builder(this).setTitle("USB host volume target").setItems(new String[]{"Output 1","Output 2"},(d,n)->transact("USB volume target",s->s.system.write(Duet3SystemProtocol.OS_VOLUME,0,n))).show(),true);
+        arrangeColumns(lighting,behavior);
     }
     private void renderOutputs(){
         content.addView(text("OUTPUTS & ROUTING",18));
@@ -261,15 +268,17 @@ public class ApogeeControlActivity extends Activity {
     }
     private void renderPresets(){
         content.addView(text("YOUR PRESETS",18));content.addView(text("Save mixer settings or all 17 ECS parameters. Imported files only add saved presets; nothing is applied to the Duet until you choose Recall. These are Fuzz Control presets, not Apogee factory preset files.",13));
-        button(content,"Save mixer",()->savePreset("mixer",0),true);
-        button(content,"Save Analog 1 FX",()->savePreset("dsp",0),true).setEnabled(ready&&!busy&&effects!=null);
-        button(content,"Save Analog 2 FX",()->savePreset("dsp",1),true).setEnabled(ready&&!busy&&effects!=null);
-        button(content,"Flat FX preset",()->recallPreset(new PresetStore.Preset("Flat / bypassed sections","dsp",Duet3DspProtocol.FLAT)),true).setEnabled(ready&&!busy&&effects!=null);
-        button(content,"Export presets",()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"fuzz-control-presets.json"),101),false);
-        button(content,"Import presets",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),102),false);
-        List<PresetStore.Preset> all=presets.list();if(all.isEmpty())content.addView(text("No saved presets yet.",14));
-        for(PresetStore.Preset p:all){LinearLayout box=card(p.name+" · "+p.kind);button(box,"Recall",()->recallPreset(p),true).setEnabled(ready&&!busy&&(!p.kind.equals("dsp")||effects!=null));
+        LinearLayout saving=card("Save & transfer"),library=card("Saved presets");
+        button(saving,"Save mixer",()->savePreset("mixer",0),true);
+        button(saving,"Save Analog 1 FX",()->savePreset("dsp",0),true).setEnabled(ready&&!busy&&effects!=null);
+        button(saving,"Save Analog 2 FX",()->savePreset("dsp",1),true).setEnabled(ready&&!busy&&effects!=null);
+        button(saving,"Flat FX preset",()->recallPreset(new PresetStore.Preset("Flat / bypassed sections","dsp",Duet3DspProtocol.FLAT)),true).setEnabled(ready&&!busy&&effects!=null);
+        button(saving,"Export presets",()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"fuzz-control-presets.json"),101),false);
+        button(saving,"Import presets",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),102),false);
+        List<PresetStore.Preset> all=presets.list();if(all.isEmpty())library.addView(text("No saved presets yet.",14));
+        for(PresetStore.Preset p:all){LinearLayout box=column();box.addView(text(p.name+" · "+p.kind,16));library.addView(box);button(box,"Recall",()->recallPreset(p),true).setEnabled(ready&&!busy&&(!p.kind.equals("dsp")||effects!=null));
             button(box,"Delete",()->new AlertDialog.Builder(this).setTitle("Delete "+p.name+"?").setPositiveButton("Delete",(d,n)->{try{presets.delete(p.name);render();}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show(),false);}
+        arrangeColumns(saving,library);
     }
     private void savePreset(String kind,int ch){
         EditText name=new EditText(this);name.setSingleLine(true);name.setHint(kind.equals("mixer")?"My monitor mix":"My instrument FX");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});

@@ -17,14 +17,14 @@ public final class VerticalFader extends View {
         super(context); this.value=value;this.preview=preview;this.commit=commit;
         setLayerType(View.LAYER_TYPE_SOFTWARE,null);setFocusable(true);setContentDescription("Mixer level");
     }
-    private float pad(){return 24*getResources().getDisplayMetrics().density;}
+    private float pad(){return (getHeight()<120*getResources().getDisplayMetrics().density?12:24)*getResources().getDisplayMetrics().density;}
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);float p=pad(),x=getWidth()/2f,h=getHeight()-2*p;
         paint.clearShadowLayer();paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(8*getResources().getDisplayMetrics().density);paint.setColor(Color.rgb(58,69,88));c.drawLine(x,p,x,p+h,paint);
         float y=p+h*(1-value/54f);
         paint.setStrokeWidth(3*getResources().getDisplayMetrics().density);paint.setShadowLayer(12*getResources().getDisplayMetrics().density,0,0,0xff41e7be);paint.setColor(isEnabled()?Color.rgb(92,224,182):Color.GRAY);c.drawLine(x,y,x,p+h,paint);
         paint.clearShadowLayer();paint.setStrokeWidth(1);paint.setTextSize(11*getResources().getDisplayMetrics().scaledDensity);
-        for(int db:new int[]{6,0,-12,-24,-36,-48}) {
+        for(int db:(getHeight()<120*getResources().getDisplayMetrics().density?new int[]{0,-24,-48}:new int[]{6,0,-12,-24,-36,-48})) {
             float ty=p+h*(1-(db+48)/54f);paint.setColor(Color.rgb(145,157,180));
             c.drawLine(x-12,ty,x+12,ty,paint);c.drawText(String.valueOf(db),8,ty+4,paint);
         }

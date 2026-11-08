@@ -22,6 +22,12 @@ public class ScreenTest {
         if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)if(containsText(group.getChildAt(i),text))return true;}
         return false;
     }
+    private static void capture(String filename)throws Exception{
+        Bitmap screenshot=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();assertNotNull(screenshot);
+        android.content.ContentResolver resolver=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver();android.content.ContentValues metadata=new android.content.ContentValues();
+        metadata.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,filename);metadata.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");metadata.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/FuzzControlChecks");
+        android.net.Uri uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,metadata);assertNotNull(uri);try(OutputStream out=resolver.openOutputStream(uri)){assertNotNull(out);assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG,100,out));}screenshot.recycle();
+    }
     @Test public void allScreensRenderWithRealisticStateInBothOrientations()throws Exception{
         for(int orientation:new int[]{ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}){
             try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
@@ -38,14 +44,12 @@ public class ScreenTest {
                     // Idle UI messages can precede SurfaceFlinger presenting the new frame.
                     android.os.SystemClock.sleep(350);
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                    Bitmap screenshot=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();assertNotNull(screenshot);
-                    android.content.ContentResolver resolver=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver();
-                    android.content.ContentValues metadata=new android.content.ContentValues();
-                    metadata.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"screen-"+orientation+"-"+tab+".png");
-                    metadata.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");
-                    metadata.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/FuzzControlChecks");
-                    android.net.Uri uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,metadata);assertNotNull(uri);
-                    try(OutputStream out=resolver.openOutputStream(uri)){assertNotNull(out);assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG,100,out));}screenshot.recycle();
+                    capture("screen-"+orientation+"-"+tab+".png");
+                    if(orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE){
+                        scenario.onActivity(a->{try{Field f=ApogeeControlActivity.class.getDeclaredField("pageScroll");f.setAccessible(true);((ScrollView)f.get(a)).fullScroll(View.FOCUS_DOWN);}catch(Exception e){throw new AssertionError(e);}});
+                        InstrumentationRegistry.getInstrumentation().waitForIdleSync();android.os.SystemClock.sleep(350);capture("lower-"+tab+".png");
+                        scenario.onActivity(a->{try{Field f=ApogeeControlActivity.class.getDeclaredField("pageScroll");f.setAccessible(true);((ScrollView)f.get(a)).scrollTo(0,0);}catch(Exception e){throw new AssertionError(e);}});
+                    }
                 }
             }
         }

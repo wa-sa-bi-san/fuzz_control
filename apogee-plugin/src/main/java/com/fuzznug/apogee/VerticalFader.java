@@ -1,4 +1,4 @@
-package com.fuzznug.fuzzcontrol;
+package com.fuzznug.apogee;
 
 import android.content.Context;
 import android.graphics.*;

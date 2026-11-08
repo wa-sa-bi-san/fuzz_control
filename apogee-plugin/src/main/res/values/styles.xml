@@ -1,0 +1,18 @@
+<resources>
+    <style name="FuzzApogeeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#67F5D0</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#0B121E</item>
+        <item name="android:navigationBarColor">#0B121E</item>
+        <item name="android:windowBackground">#0B121E</item>
+        <item name="android:colorControlHighlight">#4067F5D0</item>
+    </style>
+    <style name="FuzzApogeePopupTheme" parent="FuzzApogeeTheme">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+    </style>
+</resources>

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <application>
+        <activity android:name="com.fuzznug.apogee.ApogeeControlActivity" android:exported="false"
+            android:screenOrientation="behind" android:theme="@style/FuzzApogeePopupTheme"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

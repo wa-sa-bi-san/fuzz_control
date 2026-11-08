@@ -1,4 +1,4 @@
-package com.fuzznug.fuzzcontrol;
+package com.fuzznug.apogee;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -9,7 +9,7 @@ import java.util.*;
 /** App-owned presets only. Import validates the whole file before changing saved data. */
 final class PresetStore {
     private final SharedPreferences prefs;
-    PresetStore(Context context){prefs=context.getSharedPreferences("presets",Context.MODE_PRIVATE);}
+    PresetStore(Context context){prefs=context.getSharedPreferences(context.getPackageName().equals("com.fuzznug.fuzzcontrol")?"presets":"fuzz.apogee.presets.v1",Context.MODE_PRIVATE);}
     static final class Preset {
         final String name,kind;final float[] data;
         Preset(String name,String kind,float[] data){this.name=name.trim();this.kind=kind;this.data=data.clone();validate();}

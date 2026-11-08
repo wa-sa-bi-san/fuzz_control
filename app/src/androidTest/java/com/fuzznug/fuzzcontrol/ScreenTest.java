@@ -1,4 +1,5 @@
-package com.fuzznug.fuzzcontrol;
+package com.fuzznug.apogee;
+import com.fuzznug.fuzzcontrol.MainActivity;
 
 import android.graphics.Bitmap;
 import android.content.pm.ActivityInfo;
@@ -14,8 +15,8 @@ import java.util.*;
 import com.fuzznug.devicecore.Duet3DspProtocol;
 
 public class ScreenTest {
-    private static void field(Object o,String name,Object value)throws Exception{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);f.set(o,value);}
-    private static void render(MainActivity a,int tab)throws Exception{field(a,"tab",tab);Method m=MainActivity.class.getDeclaredMethod("render");m.setAccessible(true);m.invoke(a);}
+    private static void field(Object o,String name,Object value)throws Exception{Field f=ApogeeControlActivity.class.getDeclaredField(name);f.setAccessible(true);f.set(o,value);}
+    private static void render(ApogeeControlActivity a,int tab)throws Exception{field(a,"tab",tab);Method m=ApogeeControlActivity.class.getDeclaredMethod("render");m.setAccessible(true);m.invoke(a);}
     private static boolean containsText(View view,String text){
         if(view instanceof TextView && text.contentEquals(((TextView)view).getText()))return true;
         if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)if(containsText(group.getChildAt(i),text))return true;}
@@ -48,6 +49,24 @@ public class ScreenTest {
                 }
             }
         }
+    }
+    @Test public void pluginPopupRunsInsideHostAndReturnsOnClose()throws Exception{
+        android.app.Instrumentation instrumentation=InstrumentationRegistry.getInstrumentation();
+        android.app.Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(ApogeeControlActivity.class.getName(),null,false);
+        try(ActivityScenario<MainActivity> host=ActivityScenario.launch(MainActivity.class)){
+            host.onActivity(a->{assertFalse(ApogeePlugin.isAvailable(a,null));a.startActivity(new android.content.Intent(a,ApogeeControlActivity.class).putExtra(ApogeePlugin.EXTRA_POPUP,true));});
+            android.app.Activity opened=monitor.waitForActivityWithTimeout(5000);assertNotNull("Plugin popup did not open",opened);
+            assertEquals(instrumentation.getTargetContext().getPackageName(),opened.getPackageName());
+            android.content.pm.ActivityInfo info=opened.getPackageManager().getActivityInfo(opened.getComponentName(),0);assertFalse(info.exported);
+            instrumentation.runOnMainSync(()->{try{ApogeeControlActivity a=(ApogeeControlActivity)opened;render(a,0);assertTrue(containsText(a.findViewById(android.R.id.content),"DIRECT MONITOR MIXER"));assertTrue(containsText(a.findViewById(android.R.id.content),"Close"));}catch(Exception e){throw new AssertionError(e);}});
+            instrumentation.waitForIdleSync();android.os.SystemClock.sleep(350);
+            Bitmap screenshot=instrumentation.getUiAutomation().takeScreenshot();assertNotNull(screenshot);
+            android.content.ContentValues metadata=new android.content.ContentValues();metadata.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"plugin-popup.png");metadata.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");metadata.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/FuzzControlChecks");
+            android.content.ContentResolver resolver=instrumentation.getTargetContext().getContentResolver();android.net.Uri uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,metadata);assertNotNull(uri);
+            try(OutputStream out=resolver.openOutputStream(uri)){assertNotNull(out);assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG,100,out));}screenshot.recycle();
+            instrumentation.runOnMainSync(opened::finish);instrumentation.waitForIdleSync();android.os.SystemClock.sleep(250);
+            host.onActivity(a->assertFalse("Host was destroyed by popup",a.isDestroyed()));
+        }finally{instrumentation.removeMonitor(monitor);}
     }
     @Test public void presetsRoundTripAndInvalidImportIsAtomic()throws Exception{
         android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();PresetStore store=new PresetStore(context);
